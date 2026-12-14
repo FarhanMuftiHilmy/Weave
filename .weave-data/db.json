@@ -1,0 +1,707 @@
+{
+  "workspaces": [
+    {
+      "id": "ws_northstar",
+      "name": "Northstar Engineering",
+      "slug": "northstar-engineering",
+      "ownerId": "usr_owner_1",
+      "ownerName": "Farhan Hilmy",
+      "ownerEmail": "farhanmuftihilmy@gmail.com",
+      "createdAt": "2026-11-02T07:48:01.473Z"
+    },
+    {
+      "id": "ws_sandbox",
+      "name": "Personal Sandbox",
+      "slug": "personal-sandbox",
+      "ownerId": "usr_owner_1",
+      "ownerName": "Farhan Hilmy",
+      "ownerEmail": "farhanmuftihilmy@gmail.com",
+      "createdAt": "2026-12-02T07:48:01.473Z"
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_atlas_auth",
+      "workspaceId": "ws_northstar",
+      "name": "Atlas Auth Migration",
+      "description": "Migrating legacy session cookies to short-lived JWT access tokens, rotating refresh tokens, and OAuth2 PKCE across web and mobile clients.",
+      "summary": "Core identity migration for 180k active accounts. Standardized on RS256 15-minute access tokens, HTTP-only refresh rotation with reuse detection, and zero-downtime dual-verification during the 30-day rollout window.",
+      "icon": "shield",
+      "tags": [
+        "security",
+        "identity",
+        "oauth2",
+        "q4-roadmap"
+      ],
+      "status": "active",
+      "createdAt": "2026-11-20T07:48:01.473Z",
+      "updatedAt": "2026-12-14T05:48:01.473Z"
+    },
+    {
+      "id": "proj_loom_billing",
+      "workspaceId": "ws_northstar",
+      "name": "Loom Billing Engine",
+      "description": "Usage-based metering pipeline, idempotent Stripe webhook ingestion, and immutable invoice ledger for enterprise seat + compute billing.",
+      "summary": "Event-sourced usage aggregator backed by idempotency keys and a double-entry ledger. Enforces hourly rollup thresholds before Stripe invoice finalization.",
+      "icon": "database",
+      "tags": [
+        "billing",
+        "stripe",
+        "ledger"
+      ],
+      "status": "active",
+      "createdAt": "2026-11-26T07:48:01.473Z",
+      "updatedAt": "2026-12-13T22:48:01.473Z"
+    },
+    {
+      "id": "proj_beacon_sync",
+      "workspaceId": "ws_northstar",
+      "name": "Beacon Mobile Sync",
+      "description": "Offline-first delta sync protocol and conflict resolution strategy for field inspection clients on iOS and Android.",
+      "summary": "Uses hybrid logical clocks (HLC) with field-level last-writer-wins for notes and explicit conflict queues for inspection sign-offs.",
+      "icon": "compass",
+      "tags": [
+        "mobile",
+        "offline-sync",
+        "crdt"
+      ],
+      "status": "active",
+      "createdAt": "2026-12-03T07:48:01.473Z",
+      "updatedAt": "2026-12-13T07:48:01.473Z"
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_atlas_claude_1",
+      "projectId": "proj_atlas_auth",
+      "title": "Claude Thread: Refresh Token Reuse & Cookie Strategy",
+      "sourceType": "claude",
+      "originalContentRef": "manual-import/claude-refresh-token-2026-12-08.md",
+      "fileSizeBytes": 2480,
+      "processingStatus": "processed",
+      "extractedCount": 4,
+      "importedAt": "2026-12-09T07:48:01.473Z",
+      "lastProcessedAt": "2026-12-09T07:48:01.473Z",
+      "originalContent": "User: We are migrating Atlas from Redis session cookies to JWTs. Mobile needs bearer tokens, web needs XSS protection. How should we structure refresh tokens?\n\nClaude: For hybrid web + mobile clients, separate the transport while unifying the token rotation model:\n1. Keep access tokens short-lived (15 minutes) signed with RS256 so downstream microservices verify signatures offline using JWKS.\n2. On Web, deliver the refresh token inside an HttpOnly, Secure, SameSite=Lax cookie scoped strictly to /api/auth/refresh so JavaScript cannot read it.\n3. On iOS/Android, store the refresh token in the OS Keychain / Keystore and send it explicitly to /api/auth/refresh.\n4. Implement strict refresh token family rotation: every refresh mints a new token and invalidates the previous one. If a previously rotated token is replayed, revoke the entire token family immediately and force re-authentication.\n\nUser: Agreed on RS256 and 15-minute expiry. Also remember our enterprise SOC2 requirement: audit logs must retain every token revocation event for at least 365 days, and we cannot break existing v1 mobile clients until March 2027."
+    },
+    {
+      "id": "src_atlas_md_2",
+      "projectId": "proj_atlas_auth",
+      "title": "RFC-014: Dual-Validation Rollout & PKCE Spec",
+      "sourceType": "markdown",
+      "originalContentRef": "docs/rfcs/rfc-014-pkce-rollout.md",
+      "fileSizeBytes": 1940,
+      "processingStatus": "processed",
+      "extractedCount": 3,
+      "importedAt": "2026-12-12T07:48:01.473Z",
+      "lastProcessedAt": "2026-12-12T07:48:01.473Z",
+      "originalContent": "# RFC-014: Dual-Validation & PKCE Rollout\n\n## Constraints\n- Gateway must accept both legacy Redis session cookies and RS256 JWTs during the 30-day migration window.\n- Public SPA and mobile OAuth flows must enforce PKCE (S256) with no embedded client secrets.\n\n## Open Decisions & Ideas\n- Should we switch JWT signing from RS256 to EdDSA (Ed25519) in phase 2 to reduce token payload size?\n- Assumption: Legacy mobile app v3.4 users will auto-upgrade within 60 days of the forced banner.\n- Idea: Add a /api/auth/sessions endpoint so users can inspect and revoke active device families in Settings."
+    },
+    {
+      "id": "src_loom_chatgpt_1",
+      "projectId": "proj_loom_billing",
+      "title": "ChatGPT Architecture Review: Stripe Idempotency & Rollups",
+      "sourceType": "chatgpt",
+      "originalContentRef": "manual-import/chatgpt-loom-billing.txt",
+      "fileSizeBytes": 1720,
+      "processingStatus": "processed",
+      "extractedCount": 3,
+      "importedAt": "2026-12-08T07:48:01.473Z",
+      "lastProcessedAt": "2026-12-08T07:48:01.473Z",
+      "originalContent": "User: Our usage metering workers occasionally deliver duplicate compute events from Kafka. How do we prevent double-charging customers?\n\nChatGPT: Use a deterministic idempotency key composed of (tenant_id, meter_name, event_uuid) with a unique database constraint on the raw usage ledger. Aggregate metered usage into hourly buckets before syncing invoice line items to Stripe.\n\nUser: Good. Also Stripe webhook handlers must verify the Stripe-Signature header with raw request body bytes before JSON parsing, and every ledger adjustment must be append-only (never UPDATE historical rows)."
+    },
+    {
+      "id": "src_beacon_gemini_1",
+      "projectId": "proj_beacon_sync",
+      "title": "Gemini Notes: Field Inspection Conflict Resolution",
+      "sourceType": "gemini",
+      "originalContentRef": "manual-import/gemini-beacon-crdt.md",
+      "fileSizeBytes": 1460,
+      "processingStatus": "processed",
+      "extractedCount": 2,
+      "importedAt": "2026-12-11T07:48:01.473Z",
+      "lastProcessedAt": "2026-12-11T07:48:01.473Z",
+      "originalContent": "Gemini Design Summary:\n- Field inspectors often work in underground basements with zero cellular connectivity for 4–6 hours.\n- Offline queue must persist up to 500 pending inspection mutations locally in SQLite without blocking UI frames.\n- Safety sign-off fields must never silently overwrite via Last-Writer-Wins; conflicting sign-offs must enter a supervisor resolution state."
+    }
+  ],
+  "knowledgeItems": [
+    {
+      "id": "kn_atlas_1",
+      "projectId": "proj_atlas_auth",
+      "title": "Access tokens use RS256 with 15-minute TTL",
+      "content": "All Atlas access tokens are stateless JWTs signed with RS256 and expire after 15 minutes. Downstream services verify signatures locally via the cached JWKS endpoint without synchronous auth database lookups.",
+      "knowledgeType": "decision",
+      "status": "active",
+      "verificationStatus": "confirmed",
+      "sourceReferences": [
+        {
+          "sourceId": "src_atlas_claude_1",
+          "sourceTitle": "Claude Thread: Refresh Token Reuse & Cookie Strategy",
+          "sourceType": "claude",
+          "excerpt": "Keep access tokens short-lived (15 minutes) signed with RS256 so downstream microservices verify signatures offline using JWKS.",
+          "timestamp": "2026-12-09T07:48:01.473Z"
+        }
+      ],
+      "tags": [
+        "jwt",
+        "rs256",
+        "tokens"
+      ],
+      "version": 2,
+      "createdAt": "2026-12-09T07:48:01.473Z",
+      "updatedAt": "2026-12-11T07:48:01.473Z",
+      "createdBy": "Farhan Hilmy"
+    },
+    {
+      "id": "kn_atlas_2",
+      "projectId": "proj_atlas_auth",
+      "title": "Web refresh tokens stored in scoped HttpOnly cookies",
+      "content": "Browser clients receive refresh tokens strictly via HttpOnly, Secure, SameSite=Lax cookies scoped to Path=/api/auth/refresh so client-side JavaScript cannot access refresh credentials.",
+      "knowledgeType": "decision",
+      "status": "active",
+      "verificationStatus": "confirmed",
+      "sourceReferences": [
+        {
+          "sourceId": "src_atlas_claude_1",
+          "sourceTitle": "Claude Thread: Refresh Token Reuse & Cookie Strategy",
+          "sourceType": "claude",
+          "excerpt": "On Web, deliver the refresh token inside an HttpOnly, Secure, SameSite=Lax cookie scoped strictly to /api/auth/refresh.",
+          "timestamp": "2026-12-09T07:48:01.473Z"
+        }
+      ],
+      "tags": [
+        "cookies",
+        "xss",
+        "web"
+      ],
+      "version": 1,
+      "createdAt": "2026-12-09T07:48:01.473Z",
+      "updatedAt": "2026-12-09T07:48:01.473Z",
+      "createdBy": "Farhan Hilmy"
+    },
+    {
+      "id": "kn_atlas_3",
+      "projectId": "proj_atlas_auth",
+      "title": "Token family revocation on refresh replay",
+      "content": "Each refresh token belongs to a rotation family. Replaying a previously rotated refresh token triggers immediate revocation of the entire token family and forces re-authentication.",
+      "knowledgeType": "requirement",
+      "status": "active",
+      "verificationStatus": "confirmed",
+      "sourceReferences": [
+        {
+          "sourceId": "src_atlas_claude_1",
+          "sourceTitle": "Claude Thread: Refresh Token Reuse & Cookie Strategy",
+          "sourceType": "claude",
+          "excerpt": "If a previously rotated token is replayed, revoke the entire token family immediately and force re-authentication.",
+          "timestamp": "2026-12-09T07:48:01.473Z"
+        }
+      ],
+      "tags": [
+        "security",
+        "refresh-rotation"
+      ],
+      "version": 1,
+      "createdAt": "2026-12-09T07:48:01.473Z",
+      "updatedAt": "2026-12-09T07:48:01.473Z",
+      "createdBy": "Farhan Hilmy"
+    },
+    {
+      "id": "kn_atlas_4",
+      "projectId": "proj_atlas_auth",
+      "title": "SOC2 requires 365-day revocation audit retention",
+      "content": "Every token revocation, family invalidation, and failed refresh replay must be written to an immutable audit log retained for at least 365 days.",
+      "knowledgeType": "constraint",
+      "status": "active",
+      "verificationStatus": "confirmed",
+      "sourceReferences": [
+        {
+          "sourceId": "src_atlas_claude_1",
+          "sourceTitle": "Claude Thread: Refresh Token Reuse & Cookie Strategy",
+          "sourceType": "claude",
+          "excerpt": "Enterprise SOC2 requirement: audit logs must retain every token revocation event for at least 365 days.",
+          "timestamp": "2026-12-09T07:48:01.473Z"
+        }
+      ],
+      "tags": [
+        "soc2",
+        "compliance",
+        "audit"
+      ],
+      "version": 1,
+      "createdAt": "2026-12-10T07:48:01.473Z",
+      "updatedAt": "2026-12-10T07:48:01.473Z",
+      "createdBy": "Farhan Hilmy"
+    },
+    {
+      "id": "kn_atlas_5",
+      "projectId": "proj_atlas_auth",
+      "title": "Dual-validation gateway support during 30-day rollout",
+      "content": "The API gateway must verify both legacy Redis session cookies and new RS256 JWT bearer tokens concurrently throughout the 30-day migration window without breaking v1 mobile clients.",
+      "knowledgeType": "constraint",
+      "status": "active",
+      "verificationStatus": "confirmed",
+      "sourceReferences": [
+        {
+          "sourceId": "src_atlas_md_2",
+          "sourceTitle": "RFC-014: Dual-Validation Rollout & PKCE Spec",
+          "sourceType": "markdown",
+          "excerpt": "Gateway must accept both legacy Redis session cookies and RS256 JWTs during the 30-day migration window.",
+          "timestamp": "2026-12-12T07:48:01.473Z"
+        }
+      ],
+      "tags": [
+        "migration",
+        "gateway"
+      ],
+      "version": 1,
+      "createdAt": "2026-12-12T07:48:01.473Z",
+      "updatedAt": "2026-12-12T07:48:01.473Z",
+      "createdBy": "Farhan Hilmy"
+    },
+    {
+      "id": "kn_atlas_6",
+      "projectId": "proj_atlas_auth",
+      "title": "Legacy mobile v3.4 upgrade timeline",
+      "content": "Assumes at least 95% of legacy mobile app v3.4 users will upgrade within 60 days of showing the in-app update banner.",
+      "knowledgeType": "assumption",
+      "status": "active",
+      "verificationStatus": "inferred",
+      "sourceReferences": [
+        {
+          "sourceId": "src_atlas_md_2",
+          "sourceTitle": "RFC-014: Dual-Validation Rollout & PKCE Spec",
+          "sourceType": "markdown",
+          "excerpt": "Assumption: Legacy mobile app v3.4 users will auto-upgrade within 60 days of the forced banner.",
+          "timestamp": "2026-12-12T07:48:01.473Z"
+        }
+      ],
+      "tags": [
+        "mobile",
+        "rollout"
+      ],
+      "version": 1,
+      "createdAt": "2026-12-12T07:48:01.473Z",
+      "updatedAt": "2026-12-12T07:48:01.473Z",
+      "createdBy": "Farhan Hilmy"
+    },
+    {
+      "id": "kn_loom_1",
+      "projectId": "proj_loom_billing",
+      "title": "Deterministic idempotency keys on metered usage events",
+      "content": "All Kafka usage metering events must enforce uniqueness on (tenant_id, meter_name, event_uuid) at the ledger layer to guarantee at-most-once billing.",
+      "knowledgeType": "requirement",
+      "status": "active",
+      "verificationStatus": "confirmed",
+      "sourceReferences": [
+        {
+          "sourceId": "src_loom_chatgpt_1",
+          "sourceTitle": "ChatGPT Architecture Review: Stripe Idempotency & Rollups",
+          "sourceType": "chatgpt",
+          "excerpt": "Use a deterministic idempotency key composed of (tenant_id, meter_name, event_uuid) with a unique database constraint.",
+          "timestamp": "2026-12-08T07:48:01.473Z"
+        }
+      ],
+      "tags": [
+        "idempotency",
+        "kafka",
+        "metering"
+      ],
+      "version": 1,
+      "createdAt": "2026-12-08T07:48:01.473Z",
+      "updatedAt": "2026-12-08T07:48:01.473Z",
+      "createdBy": "Farhan Hilmy"
+    },
+    {
+      "id": "kn_loom_2",
+      "projectId": "proj_loom_billing",
+      "title": "Append-only immutable billing ledger",
+      "content": "Historical invoice and credit ledger entries are strictly append-only. Corrections must emit compensating credit/debit entries rather than mutating existing rows.",
+      "knowledgeType": "constraint",
+      "status": "active",
+      "verificationStatus": "confirmed",
+      "sourceReferences": [
+        {
+          "sourceId": "src_loom_chatgpt_1",
+          "sourceTitle": "ChatGPT Architecture Review: Stripe Idempotency & Rollups",
+          "sourceType": "chatgpt",
+          "excerpt": "Every ledger adjustment must be append-only (never UPDATE historical rows).",
+          "timestamp": "2026-12-08T07:48:01.473Z"
+        }
+      ],
+      "tags": [
+        "ledger",
+        "accounting"
+      ],
+      "version": 1,
+      "createdAt": "2026-12-08T07:48:01.473Z",
+      "updatedAt": "2026-12-08T07:48:01.473Z",
+      "createdBy": "Farhan Hilmy"
+    },
+    {
+      "id": "kn_beacon_1",
+      "projectId": "proj_beacon_sync",
+      "title": "Local SQLite queue capacity for 500 offline mutations",
+      "content": "Mobile clients must buffer at least 500 pending field inspection mutations in local SQLite storage during extended 4–6 hour offline underground sessions.",
+      "knowledgeType": "fact",
+      "status": "active",
+      "verificationStatus": "confirmed",
+      "sourceReferences": [
+        {
+          "sourceId": "src_beacon_gemini_1",
+          "sourceTitle": "Gemini Notes: Field Inspection Conflict Resolution",
+          "sourceType": "gemini",
+          "excerpt": "Offline queue must persist up to 500 pending inspection mutations locally in SQLite without blocking UI frames.",
+          "timestamp": "2026-12-11T07:48:01.473Z"
+        }
+      ],
+      "tags": [
+        "sqlite",
+        "offline"
+      ],
+      "version": 1,
+      "createdAt": "2026-12-11T07:48:01.473Z",
+      "updatedAt": "2026-12-11T07:48:01.473Z",
+      "createdBy": "Farhan Hilmy"
+    }
+  ],
+  "proposals": [
+    {
+      "id": "prop_atlas_1",
+      "projectId": "proj_atlas_auth",
+      "sourceId": "src_atlas_md_2",
+      "sourceTitle": "RFC-014: Dual-Validation Rollout & PKCE Spec",
+      "sourceType": "markdown",
+      "proposedTitle": "Enforce PKCE (S256) on all public OAuth2 clients",
+      "proposedContent": "All public SPA and native mobile OAuth2 authorization code flows must require PKCE with S256 code challenges and prohibit embedded client secrets.",
+      "knowledgeType": "requirement",
+      "proposalType": "new",
+      "confidence": 0.94,
+      "potentialDuplicates": [],
+      "potentialContradictions": [],
+      "excerpt": "Public SPA and mobile OAuth flows must enforce PKCE (S256) with no embedded client secrets.",
+      "proposedTags": [
+        "oauth2",
+        "pkce",
+        "mobile"
+      ],
+      "proposedBy": "Weave Extractor",
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "createdAt": "2026-12-14T02:48:01.473Z"
+    },
+    {
+      "id": "prop_atlas_2",
+      "projectId": "proj_atlas_auth",
+      "sourceId": "src_atlas_md_2",
+      "sourceTitle": "RFC-014: Dual-Validation Rollout & PKCE Spec",
+      "sourceType": "markdown",
+      "proposedTitle": "Switch JWT signing algorithm from RS256 to EdDSA",
+      "proposedContent": "Replace RS256 asymmetric JWT signing with EdDSA (Ed25519) in Phase 2 to shrink token headers and accelerate signature verification.",
+      "knowledgeType": "question",
+      "proposalType": "contradiction",
+      "confidence": 0.78,
+      "potentialDuplicates": [],
+      "potentialContradictions": [
+        {
+          "itemId": "kn_atlas_1",
+          "title": "Access tokens use RS256 with 15-minute TTL",
+          "reason": "Confirmed decision kn_atlas_1 specifies RS256 signing across downstream JWKS verifiers; adopting EdDSA requires dual-key JWKS rotation."
+        }
+      ],
+      "excerpt": "Should we switch JWT signing from RS256 to EdDSA (Ed25519) in phase 2 to reduce token payload size?",
+      "proposedTags": [
+        "jwt",
+        "cryptography"
+      ],
+      "proposedBy": "Weave Extractor",
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "createdAt": "2026-12-14T03:48:01.473Z"
+    },
+    {
+      "id": "prop_atlas_3",
+      "projectId": "proj_atlas_auth",
+      "sourceId": "src_atlas_md_2",
+      "sourceTitle": "RFC-014: Dual-Validation Rollout & PKCE Spec",
+      "sourceType": "markdown",
+      "proposedTitle": "Expose user session management endpoint",
+      "proposedContent": "Add GET /api/auth/sessions and DELETE /api/auth/sessions/:familyId so users can view active devices and revoke individual refresh token families.",
+      "knowledgeType": "idea",
+      "proposalType": "new",
+      "confidence": 0.87,
+      "potentialDuplicates": [
+        {
+          "itemId": "kn_atlas_3",
+          "title": "Token family revocation on refresh replay",
+          "reason": "Related to token family management, though user-initiated revocation is a distinct endpoint feature."
+        }
+      ],
+      "potentialContradictions": [],
+      "excerpt": "Idea: Add a /api/auth/sessions endpoint so users can inspect and revoke active device families in Settings.",
+      "proposedTags": [
+        "api",
+        "sessions"
+      ],
+      "proposedBy": "Weave Extractor",
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "createdAt": "2026-12-14T04:48:01.473Z"
+    },
+    {
+      "id": "prop_loom_1",
+      "projectId": "proj_loom_billing",
+      "sourceId": "src_loom_chatgpt_1",
+      "sourceTitle": "ChatGPT Architecture Review: Stripe Idempotency & Rollups",
+      "sourceType": "chatgpt",
+      "proposedTitle": "Verify raw body Stripe-Signature before JSON parsing",
+      "proposedContent": "All incoming Stripe webhook endpoints must validate the Stripe-Signature HMAC against raw unparsed request bytes before any JSON middleware runs.",
+      "knowledgeType": "requirement",
+      "proposalType": "new",
+      "confidence": 0.96,
+      "potentialDuplicates": [],
+      "potentialContradictions": [],
+      "excerpt": "Stripe webhook handlers must verify the Stripe-Signature header with raw request body bytes before JSON parsing.",
+      "proposedTags": [
+        "stripe",
+        "webhooks",
+        "security"
+      ],
+      "proposedBy": "Weave Extractor",
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "createdAt": "2026-12-13T23:48:01.473Z"
+    },
+    {
+      "id": "prop_beacon_1",
+      "projectId": "proj_beacon_sync",
+      "sourceId": "src_beacon_gemini_1",
+      "sourceTitle": "Gemini Notes: Field Inspection Conflict Resolution",
+      "sourceType": "gemini",
+      "proposedTitle": "Route safety sign-off conflicts to supervisor queue",
+      "proposedContent": "Safety sign-off fields must never resolve via Last-Writer-Wins; concurrent edits must transition the inspection record to a supervisor review state.",
+      "knowledgeType": "constraint",
+      "proposalType": "new",
+      "confidence": 0.92,
+      "potentialDuplicates": [],
+      "potentialContradictions": [],
+      "excerpt": "Safety sign-off fields must never silently overwrite via Last-Writer-Wins; conflicting sign-offs must enter a supervisor resolution state.",
+      "proposedTags": [
+        "conflict-resolution",
+        "safety"
+      ],
+      "proposedBy": "Weave Extractor",
+      "reviewStatus": "pending",
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "createdAt": "2026-12-13T07:48:01.473Z"
+    }
+  ],
+  "versions": [
+    {
+      "id": "ver_atlas_1_v1",
+      "knowledgeItemId": "kn_atlas_1",
+      "projectId": "proj_atlas_auth",
+      "versionNumber": 1,
+      "previousTitle": "",
+      "newTitle": "Access tokens use RS256 JWTs",
+      "previousContent": "",
+      "newContent": "All Atlas access tokens are stateless JWTs signed with RS256 and expire after 30 minutes.",
+      "previousVerification": null,
+      "newVerification": "extracted",
+      "changeDescription": "Approved initial extraction from Claude architecture thread",
+      "actor": "Farhan Hilmy",
+      "timestamp": "2026-12-09T07:48:01.473Z"
+    },
+    {
+      "id": "ver_atlas_1_v2",
+      "knowledgeItemId": "kn_atlas_1",
+      "projectId": "proj_atlas_auth",
+      "versionNumber": 2,
+      "previousTitle": "Access tokens use RS256 JWTs",
+      "newTitle": "Access tokens use RS256 with 15-minute TTL",
+      "previousContent": "All Atlas access tokens are stateless JWTs signed with RS256 and expire after 30 minutes.",
+      "newContent": "All Atlas access tokens are stateless JWTs signed with RS256 and expire after 15 minutes. Downstream services verify signatures locally via the cached JWKS endpoint without synchronous auth database lookups.",
+      "previousVerification": "extracted",
+      "newVerification": "confirmed",
+      "changeDescription": "Tightened access token TTL from 30m to 15m and confirmed JWKS offline verification",
+      "actor": "Farhan Hilmy",
+      "timestamp": "2026-12-11T07:48:01.473Z"
+    }
+  ],
+  "integrations": [
+    {
+      "id": "int_mcp_primary",
+      "workspaceId": "ws_northstar",
+      "name": "Workspace MCP Server",
+      "clientLabel": "Model Context Protocol (JSON-RPC 2.0)",
+      "integrationType": "mcp",
+      "connectionStatus": "disconnected",
+      "projectPermissions": [
+        {
+          "projectId": "proj_atlas_auth",
+          "access": "read_propose"
+        },
+        {
+          "projectId": "proj_loom_billing",
+          "access": "read_propose"
+        },
+        {
+          "projectId": "proj_beacon_sync",
+          "access": "read"
+        }
+      ],
+      "permissions": [
+        "read_context",
+        "propose_knowledge",
+        "read_sources"
+      ],
+      "tokenPrefix": "wv_live_ff6e...9eea",
+      "tokenValue": "wv_live_ff6ec1bed005ee2e37fc8ed4a9310a8882049eea",
+      "lastActivityAt": null,
+      "requestCount": 0,
+      "createdAt": "2026-12-04T07:48:01.473Z"
+    },
+    {
+      "id": "int_claude_desktop",
+      "workspaceId": "ws_northstar",
+      "name": "Claude Desktop",
+      "clientLabel": "Anthropic Claude via MCP",
+      "integrationType": "claude",
+      "connectionStatus": "disconnected",
+      "projectPermissions": [
+        {
+          "projectId": "proj_atlas_auth",
+          "access": "read_propose"
+        },
+        {
+          "projectId": "proj_loom_billing",
+          "access": "read"
+        }
+      ],
+      "permissions": [
+        "read_context",
+        "propose_knowledge"
+      ],
+      "tokenPrefix": "wv_live_3b81...44d9",
+      "tokenValue": "wv_live_3b81ecd9fdd0ca5386b5482965774ad50dca44d9",
+      "lastActivityAt": null,
+      "requestCount": 0,
+      "createdAt": "2026-12-06T07:48:01.473Z"
+    },
+    {
+      "id": "int_cursor_ide",
+      "workspaceId": "ws_northstar",
+      "name": "Cursor IDE",
+      "clientLabel": "Cursor Agent via MCP",
+      "integrationType": "cursor",
+      "connectionStatus": "disconnected",
+      "projectPermissions": [
+        {
+          "projectId": "proj_atlas_auth",
+          "access": "read_propose"
+        },
+        {
+          "projectId": "proj_beacon_sync",
+          "access": "read_propose"
+        }
+      ],
+      "permissions": [
+        "read_context",
+        "propose_knowledge",
+        "read_sources"
+      ],
+      "tokenPrefix": "wv_live_9e4f...dd1f",
+      "tokenValue": "wv_live_9e4fec7bcf14be2c4037276ebfc077c9a510dd1f",
+      "lastActivityAt": null,
+      "requestCount": 0,
+      "createdAt": "2026-12-08T07:48:01.473Z"
+    },
+    {
+      "id": "int_rest_api",
+      "workspaceId": "ws_northstar",
+      "name": "REST Context API",
+      "clientLabel": "Direct HTTP / Bearer Token",
+      "integrationType": "rest_api",
+      "connectionStatus": "disconnected",
+      "projectPermissions": [
+        {
+          "projectId": "proj_atlas_auth",
+          "access": "read"
+        },
+        {
+          "projectId": "proj_loom_billing",
+          "access": "read"
+        },
+        {
+          "projectId": "proj_beacon_sync",
+          "access": "read"
+        }
+      ],
+      "permissions": [
+        "read_context",
+        "read_sources"
+      ],
+      "tokenPrefix": "wv_live_93e8...28f5",
+      "tokenValue": "wv_live_93e89f18f2d60eacb232c01639d2fe89df2328f5",
+      "lastActivityAt": null,
+      "requestCount": 0,
+      "createdAt": "2026-12-09T07:48:01.473Z"
+    }
+  ],
+  "activities": [
+    {
+      "id": "act_1",
+      "workspaceId": "ws_northstar",
+      "projectId": "proj_atlas_auth",
+      "projectName": "Atlas Auth Migration",
+      "type": "source_imported",
+      "actor": "Farhan Hilmy",
+      "description": "Imported RFC-014: Dual-Validation Rollout & PKCE Spec (Markdown)",
+      "timestamp": "2026-12-12T07:48:01.473Z"
+    },
+    {
+      "id": "act_2",
+      "workspaceId": "ws_northstar",
+      "projectId": "proj_atlas_auth",
+      "projectName": "Atlas Auth Migration",
+      "type": "source_processed",
+      "actor": "Weave Extractor",
+      "description": "Generated 3 knowledge proposals from RFC-014 (1 potential contradiction flagged)",
+      "timestamp": "2026-12-14T02:48:01.473Z"
+    },
+    {
+      "id": "act_3",
+      "workspaceId": "ws_northstar",
+      "projectId": "proj_atlas_auth",
+      "projectName": "Atlas Auth Migration",
+      "type": "knowledge_updated",
+      "actor": "Farhan Hilmy",
+      "description": "Updated \"Access tokens use RS256 with 15-minute TTL\" to v2 (Confirmed)",
+      "timestamp": "2026-12-11T07:48:01.473Z"
+    },
+    {
+      "id": "act_4",
+      "workspaceId": "ws_northstar",
+      "projectId": "proj_loom_billing",
+      "projectName": "Loom Billing Engine",
+      "type": "proposal_approved",
+      "actor": "Farhan Hilmy",
+      "description": "Approved \"Deterministic idempotency keys on metered usage events\"",
+      "timestamp": "2026-12-08T07:48:01.473Z"
+    },
+    {
+      "id": "act_5",
+      "workspaceId": "ws_northstar",
+      "projectId": "proj_beacon_sync",
+      "projectName": "Beacon Mobile Sync",
+      "type": "source_imported",
+      "actor": "Farhan Hilmy",
+      "description": "Imported Gemini Notes: Field Inspection Conflict Resolution",
+      "timestamp": "2026-12-11T07:48:01.473Z"
+    }
+  ]
+}
